@@ -4,7 +4,7 @@ import {usePathname} from 'next/navigation';
 import Link from 'next/link';
 import {CircleUserRound,Sparkle,X} from 'lucide-react';
 import {client} from '@/lib/supabase/client';
-import type {Context,Item,Metrics,Result} from '@/lib/ai/schemas';
+import {item as itemSchema,type Context,type Item,type Metrics,type Result} from '@/lib/ai/schemas';
 import type {Point} from '@/lib/cv/poseDetection';
 import type {differences} from '@/lib/ai/scoring';
 
@@ -23,7 +23,7 @@ export const useStudio=()=>useContext(Session)!;
 function unique(items:Item[]){
   return Array.from(new Map(items.map(item=>[JSON.stringify(item),item])).values());
 }
-export function Studio({demo,children}:{demo:boolean;children:React.ReactNode}){
+export function Studio({demo,quota,children}:{demo:boolean;quota:string;children:React.ReactNode}){
   const path=usePathname();
   const dialog=useRef<HTMLDialogElement>(null);
   const [look,setLook]=useState<Look|null>(null);
@@ -31,24 +31,33 @@ export function Studio({demo,children}:{demo:boolean;children:React.ReactNode}){
   const [user,setUser]=useState<string|null>(null);
   const [items,setItems]=useState<Item[]>([]);
   const [message,setMessage]=useState('');
-  const [db]=useState(client);
+  const [db]=useState(()=>demo?null:client());
+  const [syncError,setSyncError]=useState('');
+  const lastUser=useRef<string|null>(null);
   function update(next:Look|null,compare?:Comparison){
     setLook(next);setComparison(compare??null);
   }
   useEffect(()=>{
     let active=true;
     const guest=()=>{
-      try {setItems(JSON.parse(sessionStorage.getItem('wardrobe')||'[]'));}catch{setItems([]);}
+      try {setItems(itemSchema.array().max(60).parse(JSON.parse(sessionStorage.getItem('wardrobe')||'[]')));}
+      catch{setSyncError('Session wardrobe unavailable');setItems([]);}
     };
     if(!db){queueMicrotask(guest);return;}
     const {data}=db.auth.onAuthStateChange((_event:string,session:{user:{id:string}}|null)=>{
       const id=session?.user.id??null;
+      if(lastUser.current!==id){
+        lastUser.current=id;
+        update(null);
+      }
       setUser(id);
       if(!id){guest();return;}
       setItems([]);
       setTimeout(async()=>{
         const response=await db.from('wardrobe_items').select('*').eq('user_id',id);
-        if(active && response.data) setItems(response.data.map((row:{category:Item['category'];color_name:string;color_hex:string;description:string})=>({
+        if(!active || lastUser.current!==id)return;
+        setSyncError(response.error?'Wardrobe sync unavailable':'');
+        if(response.data) setItems(response.data.map((row:{category:Item['category'];color_name:string;color_hex:string;description:string})=>({
           category:row.category,color:row.color_name,colorHex:row.color_hex,description:row.description
         })));
       },0);
@@ -82,6 +91,13 @@ export function Studio({demo,children}:{demo:boolean;children:React.ReactNode}){
         <Link key={href} className={path===href?'current':''} href={href}>{label}</Link>)}</div>
       <button className="account" onClick={signIn}><CircleUserRound size={19}/>{user?'Account':db?'Sign in':'Guest'}</button>
     </nav></header>
+    <div className="statusLine">
+      <span>{demo?'Mock AI':'Live AI'}</span>
+      <span>{user?'Signed in':'Guest'}</span>
+      {!user && quota==='instance'&&<span>Local usage limit</span>}
+      {quota==='bypass'&&<span>Test limits off</span>}
+      {syncError&&<span role="alert">{syncError}</span>}
+    </div>
     {children}
     <dialog ref={dialog}><button className="close" aria-label="Close" onClick={()=>dialog.current?.close()}><X/></button>
     <h2>{user?'Your account':db?'Sign in':'Guest session'}</h2>

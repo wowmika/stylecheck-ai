@@ -9,6 +9,7 @@ test('private check, coaching, comparison and wardrobe',async({page})=>{
   await page.getByLabel('Upload photo').setInputFiles('public/editorial.webp');
   await page.getByRole('button',{name:'Analyse my look'}).click();
   await expect(page.getByLabel('Style score 86 out of 100')).toBeVisible();
+  await expect(page.getByText('Mock analysis · Canvas palette')).toBeVisible();
   await expect(page.locator('details')).toHaveCount(6);
   await page.getByRole('button',{name:'Save items to Wardrobe'}).click();
   await expect(page.getByText('Saved to wardrobe.')).toBeVisible();

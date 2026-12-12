@@ -2,8 +2,8 @@
 import {useRouter} from 'next/navigation';
 import {useState} from 'react';
 import {ArrowUpRight,LockKeyhole} from 'lucide-react';
-import {occasions,budgets,type Context,type Result} from '@/lib/ai/schemas';
-import {useStudio,type Shot,type Look,type Comparison} from './Studio';
+import {occasions,budgets,type Context,analysisResponse} from '@/lib/ai/schemas';
+import {useStudio,type Shot,type Look} from './Studio';
 import {PhotoInput} from './PhotoInput';
 import {post} from '@/lib/request';
 import {saveLook} from '@/lib/supabase/save';
@@ -21,15 +21,16 @@ export function Analyze({before,sample=false}:{before?:Look; sample?:boolean}){
     if(!photo || busy) return;
     setBusy(true);setError('');
     try{
-      const reply=await post<{result:Result;mock:boolean;comparison:Omit<Comparison,'after'>|null}>(
+      const reply=await post(
         before?'/api/compare':'/api/analyze',{
           occasion,budget,privacy,photo:{image:photo.image,cv:photo.cv},
           ...(before?{before:{image:before.photo.image,cv:before.photo.cv},original:before.result}:{})
-        });
-      const look:Look={occasion,budget,privacy,photo,result:reply.result,mock:reply.mock};
-      if(user && !privacy && !demo) {
+        },analysisResponse);
+      if(Boolean(before)!==Boolean(reply.comparison)) throw Error("Unexpected comparison response.");
+      const look:Look={occasion,budget,privacy,photo,result:reply.result,mock:reply.analysisMode==='mock'};
+      if(user && !privacy && !look.mock) {
         try{look.id=await saveLook(user,look,before?.id,reply.comparison);}
-        catch{window.alert('Your score is ready. Saving the look failed. This result will stay in this tab only.');}
+        catch{window.alert('Your score is ready. Could not confirm that every part was saved. Check your account before retrying.');}
       }
       if(before && reply.comparison){update(before,{...reply.comparison,after:look});router.push('/compare');}
       else{update(look);router.push('/results');}
@@ -41,13 +42,14 @@ export function Analyze({before,sample=false}:{before?:Look; sample?:boolean}){
     <div className="settings">
       <div className="kicker">{before?'Second look':'Style check'}</div>
       <h2>{before?'Try the changes':'Set the scene'}</h2>
+      {photo&&<small role="status">{photo.cv.colourSource} palette · {photo.cv.pose?"MediaPipe pose":demo?"Pose off in demo":"Pose unavailable"}</small>}
       {demo&&<p className="notice">Demo · Scores and advice illustrate the sample blazer look. Your colour swatches come from your photo.</p>}
       {before?<p>Keep the same occasion and budget for a fair comparison. {occasion} · ₹{budget}</p>:
       <><fieldset><legend>What’s the occasion?</legend>
         {occasions.map(o=><button key={o} className="choice" aria-pressed={occasion===o} onClick={()=>choose(o)}>{o}</button>)}</fieldset>
       <fieldset><legend>Makeover budget</legend>{budgets.map(b=><button key={b} className="choice" aria-pressed={budget===b} onClick={()=>setBudget(b)}>₹{b.toLocaleString('en-IN')}</button>)}</fieldset></>}
       <label className="privacy"><LockKeyhole size={17}/>Privacy Mode (Don&apos;t save my photo)
-        <input type="checkbox" role="switch" checked={privacy} disabled={!!before} onChange={e=>setPrivacy(e.target.checked)}/></label>
+        <input type="checkbox" role="switch" checked={privacy} disabled={!!before || !user || demo} onChange={e=>setPrivacy(e.target.checked)}/></label>
       <small>{privacy||!user||demo?'No photo saved by StyleCheck.':'Photo and report will be saved to your private account.'} {demo?'The demo sends compressed photos to the app for validation only.':'Compressed images go to OpenAI for analysis. Provider retention may apply.'} {before?'Both photos are included.':''}</small>
       <button className="primary w-full mt-5" disabled={!photo||busy} onClick={run}>{busy?'Checking…':before?'Compare looks':'Analyse my look'}<ArrowUpRight size={19}/></button>
       {error&&<p role="alert">{error}</p>}

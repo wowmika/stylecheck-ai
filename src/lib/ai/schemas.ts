@@ -26,8 +26,10 @@ export type Item = z.infer<typeof item>;
 export const context = z.object({occasion, budget});
 export type Context = z.infer<typeof context>;
 export const metrics = z.object({
-  pose: z.object({shoulderAlignmentDeg:z.number(),postureScoreHint:score,
-    bodyAngle:z.enum(['front-facing','angled']),headTiltDeg:z.number().nullable(),
+  colourSource:z.enum(['OpenCV','Canvas']).optional(),
+  pose: z.object({shoulderAlignmentDeg:z.number().min(0).max(90),postureScoreHint:score,
+    torsoLeanDeg:z.number().min(0).max(90).nullable().optional(),
+    bodyAngle:z.enum(['front-facing','angled']),headTiltDeg:z.number().min(0).max(90).nullable(),
     stance:z.string().max(60)}).nullable(),
   palette:z.array(hex).length(5), harmony:text, contrast:z.number().min(1).max(21)
 });
@@ -57,7 +59,23 @@ export const validated = output.refine(data=>new Set(data.categories.map(c=>c.ke
 
 export type Result = z.infer<typeof output> & {overallScore:number};
 export const analysisRequest = context.extend({photo,privacy:z.boolean().default(true)});
-export const compareRequest = analysisRequest.extend({before:photo,original:output.extend({overallScore:score})});
+const scored = validated.safeExtend({overallScore:score});
+export const compareRequest = analysisRequest.extend({before:photo,original:scored})
+  .refine(v=>v.original.occasionFit.occasion===v.occasion && v.original.budgetMakeover.budgetInr===v.budget);
 export const comparisonNotes = z.object({changes:text,remainingTip:text}).strict();
 export const wardrobeRequest = z.object({occasion,items:z.array(item).min(1).max(60)});
 export const pairing = z.object({indices:z.array(z.number().int().min(0)).min(1).max(6),advice:text}).strict();
+
+export const modeSchema=z.enum(['live','mock']);
+export const analysisResponse=z.object({
+  analysisMode:modeSchema,
+  result:scored,
+  comparison:comparisonNotes.extend({
+    delta:z.number().int().min(-100).max(100),
+    categories:z.array(z.object({
+      key,before:score,after:score,delta:z.number().int().min(-100).max(100),reason:text
+    })).length(6)
+  }).nullable()
+}).strict();
+export const wardrobeResponse=pairing.extend({analysisMode:modeSchema});
+export const failure=z.object({error:text,analysisMode:modeSchema});

@@ -34,17 +34,38 @@ export function clusters(pixels:RGB[]) {
 }
 
 async function opencv(pixels:RGB[]) {
-  const cv=await (await import('@techstark/opencv-js')).default;
+  const module=await import('@techstark/opencv-js');
+  const cv=await module.default;
+  if(typeof cv.Mat!=='function') throw Error('OpenCV is unavailable');
   const src=cv.matFromArray(pixels.length,3,cv.CV_32F,pixels.flat());
   const labels=new cv.Mat(), centers=new cv.Mat();
-  const criteria=new cv.TermCriteria(cv.TermCriteria_EPS+cv.TermCriteria_MAX_ITER,12,1);
+  // COUNT | EPS, 12 iterations and a one-level colour tolerance.
+  const criteria=new cv.TermCriteria(3,12,1);
   try {
     cv.kmeans(src,5,labels,criteria,1,cv.KMEANS_PP_CENTERS,centers);
     const counts=[0,0,0,0,0];
     for(const label of labels.data32S) counts[label]++;
     return counts.map((count,i)=>({count,c:Array.from(centers.data32F.slice(i*3,i*3+3)) as number[]}))
       .sort((a,b)=>b.count-a.count).map(v=>v.c);
-  } finally {src.delete();labels.delete();centers.delete();}
+  } finally {src.delete();labels.delete();centers.delete();
+    if('delete' in criteria && typeof criteria.delete==='function') criteria.delete();}
+}
+
+export async function paletteClusters(pixels:RGB[], demo:boolean, run=opencv) {
+  if(!demo){
+    let timer:ReturnType<typeof setTimeout>|undefined;
+    try{
+      const timeout=new Promise<never>((_,reject)=>{
+        timer=setTimeout(()=>reject(Error('OpenCV timed out')),4500);
+      });
+      const colors=await Promise.race([run(pixels),timeout]);
+      if(colors.length===5 && colors.every(c=>c.length===3 && c.every(Number.isFinite)))
+        return {colors,colourSource:'OpenCV' as const};
+    }catch{
+      // The returned source is shown beside the photo and the final score.
+    }finally{clearTimeout(timer);}
+  }
+  return {colors:clusters(pixels),colourSource:'Canvas' as const};
 }
 
 export async function extract(source:HTMLCanvasElement,points:Point[],demo:boolean){
@@ -60,10 +81,8 @@ export async function extract(source:HTMLCanvasElement,points:Point[],demo:boole
   ctx.drawImage(source,(x-w/2)*source.width,y*source.height,w*source.width,h*source.height,0,0,48,64);
   const data=ctx.getImageData(0,0,48,64).data;
   const pixels=Array.from({length:data.length/4},(_,i)=>[data[i*4],data[i*4+1],data[i*4+2]]);
-  const colors=demo?clusters(pixels):await Promise.race([
-    opencv(pixels),new Promise<never>((_,reject)=>setTimeout(reject,4500))
-  ]).catch(()=>clusters(pixels));
+  const {colors,colourSource}=await paletteClusters(pixels,demo);
   const levels=colors.map(light);
-  return {palette:colors.map(toHex),harmony:harmony(colors),
+  return {colourSource,palette:colors.map(toHex),harmony:harmony(colors),
     contrast:Math.min(21,Number(((Math.max(...levels)+.05)/(Math.min(...levels)+.05)).toFixed(2)))};
 }

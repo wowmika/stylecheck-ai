@@ -8,8 +8,15 @@ export function summarize(points:Point[],width:number,height:number):Metrics['po
     return Math.round(Math.atan2(Math.abs(a.y-b.y)*height,Math.abs(a.x-b.x)*width)*180/Math.PI);
   }
   const tilt=slope(11,12);
+  let torsoLeanDeg=null;
+  if(visible(23,24)){
+    const dx=(points[11].x+points[12].x-points[23].x-points[24].x)*width;
+    const dy=(points[11].y+points[12].y-points[23].y-points[24].y)*height;
+    torsoLeanDeg=Math.round(Math.atan2(Math.abs(dx),Math.abs(dy))*180/Math.PI);
+  }
   return {
-    shoulderAlignmentDeg:tilt,postureScoreHint:Math.max(0,100-tilt*2),
+    shoulderAlignmentDeg:tilt,torsoLeanDeg,
+    postureScoreHint:Math.max(0,100-tilt*2-(torsoLeanDeg??0)),
     bodyAngle:Math.abs(points[11].z-points[12].z)>.12?'angled':'front-facing',
     headTiltDeg:visible(7,8)?slope(7,8):null,
     stance:visible(27,28)?(Math.abs(points[27].x-points[28].x)>.15?'open':'narrow'):'out of frame'
@@ -30,5 +37,5 @@ export async function landmarks(canvas:HTMLCanvasElement):Promise<Point[]>{
     detector??=loadDetector();
     const model=await detector;
     return model.detect(canvas).landmarks[0]??[];
-  } catch {return [];}
+  } catch {detector=undefined;return [];}
 }

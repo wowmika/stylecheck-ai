@@ -67,6 +67,7 @@ export function Results({look}:{look:Look}){
       <p role="status">{notice}</p>
     </aside>
     <div>
+      <div className="kicker">{look.mock?"Mock analysis":"Live analysis"} · {look.photo.cv.colourSource} palette</div>
       {look.mock&&<p className="notice">Demo · Sample scores and wardrobe items. Only the palette is measured from your image.</p>}
       <div className="scoreHead"><ScoreRing score={r.overallScore}/><div>
         <div className="kicker">Overall style score</div><h2>{r.verdictTitle}</h2></div></div>

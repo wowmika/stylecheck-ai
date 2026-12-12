@@ -3,7 +3,7 @@ import Link from 'next/link';
 import {useState} from 'react';
 import {Trash2} from 'lucide-react';
 import {useStudio} from '@/components/Studio';
-import {occasions} from '@/lib/ai/schemas';
+import {occasions,wardrobeResponse} from '@/lib/ai/schemas';
 import {post} from '@/lib/request';
 export default function Wardrobe(){
   const {items,user,removeItem,demo}=useStudio();
@@ -13,8 +13,8 @@ export default function Wardrobe(){
   async function suggest(){
     setBusy(true);
     try {
-      const res=await post<{indices:number[];advice:string}>('/api/wardrobe/suggest',{items,occasion});
-      setMessage(res.indices.map(i=>items[i].description).join(' + ')+'. '+res.advice);
+      const res=await post('/api/wardrobe/suggest',{items,occasion},wardrobeResponse);
+      setMessage((res.analysisMode==='mock'?'Demo · ':'Live · ')+res.indices.map(i=>items[i].description).join(' + ')+'. '+res.advice);
     } catch(e){setMessage((e as Error).message);}
     finally{setBusy(false);}
   }
