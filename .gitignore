@@ -6,3 +6,6 @@ node_modules/
 playwright-report/
 test-results/
 next-env.d.ts
+
+# Raw source image is redundant with the optimized sample.
+/public/editorial.png
