@@ -1,0 +1,44 @@
+# StyleCheck AI
+
+A Next.js style coach for single-person outfit photographs. Choose an occasion and a budget, review the six scores, try a checklist, and compare the next shot. The model is instructed to discuss styling, pose and photography only. Scores are subjective. They are never a measure of a person.
+
+## Run locally
+
+Use Node 22 or 24 and an internet connection for the initial dependency install and Google Fonts. In PowerShell, from this directory, run
+
+```powershell
+npm install
+Copy-Item .env.example .env.local
+npm run dev
+```
+
+Open http://localhost:3000 and choose **Try a sample**. The default demo uses a fixed blazer example with an illustrative 86 to 92 progression even if the same photo is submitted twice. It extracts colours locally using Canvas and skips pose detection. No OpenAI key is required. Each submission uses one check. For a private judging run set DEV_BYPASS_LIMITS=true and restart. Keep this flag false on public deployments.
+
+## Live mode
+
+Set MOCK_AI_RESPONSES=false and provide OPENAI_API_KEY on the server. OPENAI_MODEL defaults to gpt-4o. The app sends a resized JPEG, measurements, occasion and budget, plus the original analysis and both images for comparisons. The model returns structured fields, checked with Zod. The server calculates the final score and deltas. Category weights are 25% coordination, 20% colour, 15% silhouette, 10% accessories, 15% pose and 15% background/light.
+
+MediaPipe fetches runtime assets from jsDelivr and the pose model from Google Storage. If landmarks are unavailable the colour sampler uses an approximate central crop. OpenCV falls back to Canvas K-means. Swatches can include background or other non-clothing pixels. Camera capture depends on the mobile browser.
+
+## Accounts and privacy
+
+Run supabase/migrations/001_stylecheck.sql once on a new Supabase project. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY, and allow the local and deployed /auth/confirm URLs for email links. Open the sign-in email in the requesting browser. Guests use tab storage for wardrobe text. Signing in does not migrate guest pieces.
+
+Privacy Mode starts on. Images stay in React state until replaced or reloaded. Analysis requests send the JPEGs to the server, with store disabled for OpenAI. Provider retention rules can still apply. Saving wardrobe text is a separate explicit action. In live mode a signed-in user who switches privacy off can save photos and reports to their account. Storage uses a private looks bucket and user-specific policies. Validate ownership with two test accounts before accepting personal uploads.
+
+For live Vercel deployments configure Supabase plus a random QUOTA_SECRET and server-only SUPABASE_SERVICE_ROLE_KEY for the anonymous quota RPC. Keep all secrets outside source control. Signed-in accounts use profiles. Guest usage is keyed by a daily hash of the network address. Shared addresses can share limits. Local guest counters use process memory unless durable quotas are configured. Checks count valid requests, including upstream failures. The billing previews never charge or modify tiers.
+
+## Verification
+
+```powershell
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+For installed Google Chrome set $env:PW_CHANNEL='chrome' before running the last command. Playwright launches a local production server on port 3271 in mock mode. Use a clean environment with no Supabase credentials for guest tests. To serve the production build independently run npm start.
+
+Deploy the folder as a Next.js project on Vercel with the desired environment variables. Confirm the live model, mobile camera, CV assets, privacy controls, authorization and quota reset in a private preview before public release. The included editorial photo is AI-generated.
