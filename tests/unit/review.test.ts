@@ -53,6 +53,9 @@ it.each(['analyze','compare','wardrobe'] as const)('redacts upstream failures fo
   vi.stubGlobal('fetch',async()=>Response.json({choices:[{finish_reason:'stop',message:{content:'{}'}}]}));
   expect(await (await call()).json()).toMatchObject({code:'INVALID_REPORT'});
   expect(log).toHaveBeenCalledWith('[StyleCheck]',expect.objectContaining({field:kind==='wardrobe'?'indices':'usable'}));
+  vi.stubGlobal('fetch',async()=>Response.json({error:{message:shot.image,
+    details:[{reason:'API_KEY_INVALID'}]}},{status:400}));
+  expect(await (await call()).json()).toMatchObject({code:'PROVIDER_AUTH'});
   expect(JSON.stringify(log.mock.calls)).not.toContain(shot.image);
   expect(JSON.stringify(log.mock.calls)).not.toContain('fake-unit-key');
 });

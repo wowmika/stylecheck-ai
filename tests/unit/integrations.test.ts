@@ -142,3 +142,12 @@ it('parses a fenced Gemini report with braces inside a string and enforces its s
   content=JSON.stringify(report)+JSON.stringify(report);
   await expect(analyze(input)).rejects.toThrow();
 });
+
+it('blocks an inherited OpenAI key before sending a Gemini request',async()=>{
+  vi.stubEnv('MOCK_AI_RESPONSES','false').stubEnv('OPENAI_API_KEY','sk-test-only')
+    .stubEnv('OPENAI_BASE_URL','https://generativelanguage.googleapis.com/v1beta/openai/');
+  const send=vi.fn(async()=>Response.json({}, {status:400}));
+  vi.stubGlobal('fetch',send);
+  await expect(analyze(input)).rejects.toThrow('provider-key-mismatch');
+  expect(send).not.toHaveBeenCalled();
+});

@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {analysisMode,guestQuota} from './mode';
+import {analysisMode,guestQuota,providerKeyMismatch} from './mode';
 import { type NextRequest, NextResponse } from 'next/server';
 import {createHmac} from 'node:crypto';
 import sharp from 'sharp';
@@ -90,6 +90,7 @@ export async function handle(req:NextRequest,kind:'analyze'|'compare'|'wardrobe'
   const input=parsed.data as z.infer<typeof analysisRequest> | z.infer<typeof compareRequest> | z.infer<typeof wardrobeRequest>;
   if('photo' in input && (!await validImage(input.photo.image) ||
     ('before' in input && !await validImage((input as z.infer<typeof compareRequest>).before.image)))) return error('Choose a readable JPEG image.',400);
+  if(analysisMode()==='live' && providerKeyMismatch())return diagnostic('KEY_MISMATCH',503);
   if(analysisMode()==='live' && !process.env.OPENAI_API_KEY)
     return diagnostic('KEY_MISSING',503);
   try {
@@ -114,6 +115,11 @@ export async function handle(req:NextRequest,kind:'analyze'|'compare'|'wardrobe'
       if(err.name==='APIConnectionTimeoutError' || err.constructor.name==='APIConnectionTimeoutError' ||
          status===408 || status===504)return diagnostic('PROVIDER_TIMEOUT',504,err);
       if(status===429)return diagnostic('PROVIDER_LIMIT',503,err);
+      if(status===400 && 'error' in err){
+        const credentials=z.object({details:z.array(z.object({reason:z.string().optional()}))}).safeParse(err.error);
+        if(credentials.success && credentials.data.details.some(detail=>detail.reason==='API_KEY_INVALID'))
+          return diagnostic('PROVIDER_AUTH',503,err);
+      }
       if(status===401 || status===403)return diagnostic('PROVIDER_AUTH',503,err);
       if(typeof status==='number')return diagnostic(status>=500?'PROVIDER_UNAVAILABLE':'PROVIDER_REQUEST',503,err);
       if(err.constructor.name==='APIConnectionError')return diagnostic('PROVIDER_NETWORK',503);

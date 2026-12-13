@@ -15,6 +15,7 @@ const health=z.object({
   build:z.literal('running'),analysisMode:z.enum(['live','mock']),
   supabase:z.enum(['ready','guest','unavailable','incomplete']),
   providerHost:z.string().max(253).regex(/^[a-z0-9._-]+$|^\[[a-f0-9:]+\]$/i).nullable(),
+  code:z.literal('KEY_MISMATCH').optional(),
   aiConfigured:z.boolean(),ready:z.boolean()
 });
 async function request(url,options={},timeout=10000){
@@ -74,6 +75,7 @@ export async function verify(args,env){
     const h=health.parse(response.data);
     ready=response.status===200 && h.ready && Boolean(h.providerHost) && h.aiConfigured && h.analysisMode==='live';
     status=(ready?'PASS':'FAIL')+' HTTP '+response.status+', AI '+h.analysisMode+', provider '+(h.providerHost??'invalid')+', Supabase '+h.supabase;
+    if(h.code)status+=' '+h.code+' - '+diagnostics[h.code];
     if(h.supabase==='ready'){
       access='FAIL check public keys, migrations and permissions';
       if(await checkAccess(env))access='PASS readiness RPC and anonymous SELECT denied (42501)';

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import {analysisMode} from './mode';
+import {analysisMode,providerKeyMismatch} from './mode';
 import { output, comparisonNotes, validated, pairing, compareRequest, analysisRequest, wardrobeRequest, type Result } from './schemas';
 import { sample, sampleOutfit } from './demo';
 import { overall, differences } from './scoring';
@@ -18,6 +18,7 @@ function parseReport(raw:string):unknown {
 
 async function generate<T extends z.ZodType>(schema:T,request:unknown,images:string[]) {
   if(!process.env.OPENAI_API_KEY) throw Error('configuration');
+  if(providerKeyMismatch()) throw Error('provider-key-mismatch');
   const {default:OpenAI}=await import('openai');
   const custom=Boolean(process.env.OPENAI_BASE_URL);
   const client=new OpenAI({

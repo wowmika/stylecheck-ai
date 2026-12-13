@@ -84,6 +84,7 @@ export const analysisResponse=z.object({
 export const wardrobeResponse=pairing.extend({analysisMode:modeSchema});
 // Only these static messages can be copied into the public smoke report.
 export const diagnostics={
+  KEY_MISMATCH:'Gemini received an incompatible key configuration. Check server environment overrides and restart.',
   KEY_MISSING:'Live analysis needs a server API key.',
   QUOTA_SERVICE:'Check Supabase quota permissions and configuration.',
   DAILY_LIMIT:'Daily limit reached. Try again after midnight UTC.',
