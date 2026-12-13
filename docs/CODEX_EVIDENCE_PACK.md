@@ -47,6 +47,18 @@ The audit separated source from ignored build files. Under `.next/offline-test-d
 
 Review with `git diff 2dc4946..HEAD -- src tests supabase`. Run `npm ci`, `npx playwright install chromium` and `npm run verify:all` from the project root. CI uses no account credentials. Find this evidence commit with `git log -1 -- docs/CODEX_EVIDENCE_PACK.md`.
 
+### Provider choice and cost discipline · `6beb6cb`
+
+StyleCheck uses one Chat Completions client in `src/lib/ai/vision.ts` for analysis, comparisons and wardrobe suggestions. A blank `OPENAI_BASE_URL` keeps OpenAI's strict schema and `store:false`. A custom base URL selects JSON object mode. The prompt supplies the output contract and omits OpenAI-specific storage and image-detail flags from the request. Both paths validate the response with the same Zod schemas. Invalid results fail without switching providers or returning sample scores.
+
+This lets a team use an available provider allowance without buying OpenAI credits. The provider must accept bearer authentication, Chat Completions, JSON object responses and image data URLs for vision. Custom prompts carry additional schema tokens. Check the selected model's pricing, quota and retention terms before sending photos. No free quota or cross-provider equivalence is assumed.
+
+Set `MOCK_AI_RESPONSES=false`, `OPENAI_BASE_URL`, the matching provider's `OPENAI_API_KEY` and `OPENAI_MODEL` together on the server. Use a trusted endpoint only. For example, the Gemini-compatible base is `https://generativelanguage.googleapis.com/v1beta/openai/`. Restart or redeploy. Check `/api/health` for the expected `providerHost` before running `npm run verify:live`. For hosted tests, pass the StyleCheck origin to `--url`. The verifier never needs to contact the model provider directly. Full smoke success still requires the separate Supabase access check.
+
+Controlled verification covered the default and custom SDK requests, invalid JSON contracts and hostname redaction using a synthetic URL with credentials, a path and a query. No live Gemini or GitHub Models result is claimed.
+
+At `6beb6cb`, `npm run verify:all` exited 0. Lint, typecheck and Next.js production build passed. Vitest passed 31/31 in 3.77s. Playwright passed 8/8 in 24.8s across desktop and phone emulation in mock mode.
+
 ## Model and reasoning effort discipline · 20 points
 
 The session identifies Codex as GPT-6 family. Exact effort settings and per-stage switches were unavailable. The effort column records guidance for repeat runs. The separate live vision default is `gpt-4o`.
