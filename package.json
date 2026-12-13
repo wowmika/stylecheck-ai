@@ -13,7 +13,8 @@
     "test:unit": "vitest run tests/unit",
     "verify:all": "node scripts/verify.mjs",
     "prebuild": "node scripts/pose-assets.mjs",
-    "predev": "node scripts/pose-assets.mjs"
+    "predev": "node scripts/pose-assets.mjs",
+    "verify:live": "node --env-file-if-exists=.env.local scripts/verify-live.mjs"
   },
   "dependencies": {
     "next": "16.3.8",
