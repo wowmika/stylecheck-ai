@@ -31,6 +31,6 @@ export default function Wardrobe(){
       <label>Occasion<select value={occasion} onChange={e=>{setOccasion(e.target.value);setMessage('');}}>
         {occasions.map(o=><option key={o}>{o}</option>)}</select></label>
       <button disabled={busy} className="primary" onClick={suggest}>Suggest an Outfit from My Wardrobe</button>
-      <p role="status">{message}</p></>}
+      <output>{message}</output></>}
   </main>;
 }

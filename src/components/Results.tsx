@@ -64,7 +64,7 @@ export function Results({look}:{look:Look}){
         try{await saveItems(r.detectedWardrobeItems);setNotice('Saved to wardrobe.');}
         catch(e){setNotice((e as Error).message);}
       }}>Save items to Wardrobe</button>}
-      <p role="status">{notice}</p>
+      <output>{notice}</output>
     </aside>
     <div>
       <div className="kicker">{look.mock?"Mock analysis":"Live analysis"} · {look.photo.cv.colourSource} palette</div>

@@ -15,7 +15,7 @@ export async function prepare(file:File) {
     ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
     for (const quality of [.86,.74,.6,.45]) {
       const image=canvas.toDataURL('image/jpeg',quality);
-      if(image.length<1750000) return {image,canvas};
+      if(image.startsWith('data:image/jpeg;base64,') && image.length<1500000) return {image,canvas};
     }
     throw Error('Use a smaller photo.');
   } finally { bitmap.close(); }

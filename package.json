@@ -6,12 +6,14 @@
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start",
-    "lint": "eslint src tests",
+    "lint": "eslint src tests scripts --max-warnings 0 && oxlint --react-plugin --jsx-a11y-plugin --import-plugin --deny-warnings src tests",
     "typecheck": "tsc --noEmit",
     "test": "npm run test:unit",
     "test:e2e": "playwright test",
     "test:unit": "vitest run tests/unit",
-    "verify:all": "node scripts/verify.mjs"
+    "verify:all": "node scripts/verify.mjs",
+    "prebuild": "node scripts/pose-assets.mjs",
+    "predev": "node scripts/pose-assets.mjs"
   },
   "dependencies": {
     "next": "16.3.8",
@@ -36,10 +38,14 @@
     "typescript": "5.9.3",
     "tailwindcss": "4.3.3",
     "@tailwindcss/postcss": "4.3.3",
-    "eslint": "9.39.5",
-    "eslint-config-next": "16.3.8",
+    "eslint": "^10.0.0",
     "vitest": "5.0.3",
     "vite": "8.3.1",
-    "playwright": "^1.56.1"
+    "playwright": "^1.56.1",
+    "@eslint/js": "^10.0.0",
+    "typescript-eslint": "8.75.0",
+    "@next/eslint-plugin-next": "16.3.8",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "oxlint": "^1.0.0"
   }
 }

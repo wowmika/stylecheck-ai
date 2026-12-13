@@ -1,5 +1,6 @@
 'use client';
 import {createContext,useContext,useEffect,useState,useRef} from 'react';
+import {Fragment} from 'react';
 import {usePathname} from 'next/navigation';
 import Link from 'next/link';
 import {CircleUserRound,Sparkle,X} from 'lucide-react';
@@ -98,7 +99,7 @@ export function Studio({demo,quota,children}:{demo:boolean;quota:string;children
       {quota==='bypass'&&<span>Test limits off</span>}
       {syncError&&<span role="alert">{syncError}</span>}
     </div>
-    {children}
+    <Fragment key={user??'guest'}>{children}</Fragment>
     <dialog ref={dialog}><button className="close" aria-label="Close" onClick={()=>dialog.current?.close()}><X/></button>
     <h2>{user?'Your account':db?'Sign in':'Guest session'}</h2>
     {user?<button className="primary" onClick={async()=>{await db?.auth.signOut();update(null);dialog.current?.close();}}>Sign out</button>:
@@ -107,7 +108,7 @@ export function Studio({demo,quota,children}:{demo:boolean;quota:string;children
       const email=String(new FormData(e.currentTarget).get('email'));
       const {error}=await db.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+'/auth/confirm'}});
       setMessage(error?'Could not send the link. Try again.':'Open the email link in this browser.');
-    }}><label>Email<input type="email" name="email" required/></label><button className="primary">Send sign-in link</button><p role="status">{message}</p></form>:
+    }}><label>Email<input type="email" name="email" required/></label><button className="primary">Send sign-in link</button><output>{message}</output></form>:
     <p>Saved wardrobe items stay in this tab. Photos and results clear when you reload.</p>}
     </dialog>
   </Session.Provider>;

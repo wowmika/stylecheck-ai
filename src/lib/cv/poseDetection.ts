@@ -23,19 +23,32 @@ export function summarize(points:Point[],width:number,height:number):Metrics['po
   };
 }
 
-async function loadDetector(){
-  const {FilesetResolver,PoseLandmarker}=await import('@mediapipe/tasks-vision');
-  const vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/wasm');
-  return PoseLandmarker.createFromOptions(vision,{
-    baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'},
-    runningMode:'IMAGE',numPoses:1
-  });
-}
-let detector:ReturnType<typeof loadDetector>|undefined;
-export async function landmarks(canvas:HTMLCanvasElement):Promise<Point[]>{
-  try {
-    detector??=loadDetector();
-    const model=await detector;
-    return model.detect(canvas).landmarks[0]??[];
-  } catch {detector=undefined;return [];}
+
+const modelUrl='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+
+export async function landmarks(canvas:HTMLCanvasElement,signal:AbortSignal):Promise<Point[]>{
+  const job=new AbortController();
+  let finish:()=>void;
+  const cancelled=new Promise<[]>(resolve=>{finish=()=>{job.abort();resolve([]);};});
+  const stop=()=>finish();
+  if(signal.aborted)return [];
+  signal.addEventListener('abort',stop,{once:true});
+  const timer=setTimeout(stop,6500);
+  async function detect(){
+    const {FilesetResolver,PoseLandmarker}=await import('@mediapipe/tasks-vision');
+    if(job.signal.aborted)return [];
+    const vision=await FilesetResolver.forVisionTasks('/pose-wasm');
+    const response=await fetch(modelUrl,{signal:job.signal,mode:'cors',credentials:'omit'});
+    if(!response.ok)return [];
+    const modelAssetBuffer=new Uint8Array(await response.arrayBuffer());
+    if(job.signal.aborted)return [];
+    const model=await PoseLandmarker.createFromOptions(vision,{
+      baseOptions:{modelAssetBuffer,delegate:'CPU'},runningMode:'IMAGE',numPoses:1
+    });
+    try{return job.signal.aborted?[]:model.detect(canvas).landmarks[0]??[];}
+    finally{model.close();}
+  }
+  try{return await Promise.race([detect(),cancelled]);}
+  catch{return [];}
+  finally{clearTimeout(timer);signal.removeEventListener('abort',stop);}
 }

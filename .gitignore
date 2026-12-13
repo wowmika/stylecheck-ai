@@ -9,3 +9,5 @@ next-env.d.ts
 
 # Raw source image is redundant with the optimized sample.
 /public/editorial.png
+
+/public/pose-wasm/

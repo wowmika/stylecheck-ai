@@ -11,6 +11,8 @@ const env = {
   SUPABASE_SERVICE_ROLE_KEY: '',
   OPENAI_API_KEY: ''
 };
+// Let the browser runner manage colour without conflicting inherited settings.
+delete env.NO_COLOR;
 if (!env.PW_CHANNEL && process.platform === 'win32' &&
     existsSync('C:/Program Files/Google/Chrome/Application/chrome.exe')) {
   env.PW_CHANNEL = 'chrome';
