@@ -4,7 +4,7 @@ import {sample} from '../../src/lib/ai/demo';
 
 const env={NEXT_PUBLIC_SUPABASE_URL:'https://database.invalid',
   NEXT_PUBLIC_SUPABASE_ANON_KEY:'sb_publishable_sensitive'};
-const health={build:'running',analysisMode:'live',supabase:'ready',aiConfigured:true,ready:true};
+const health={build:'running',providerHost:'vision.invalid',analysisMode:'live',supabase:'ready',aiConfigured:true,ready:true};
 afterEach(()=>vi.unstubAllGlobals());
 
 it('never submits the sample to a demo target',async()=>{
@@ -30,6 +30,7 @@ it.each(['valid','empty','invalid','mock','error'])('checks live evidence with c
   });
   vi.stubGlobal('fetch',http);
   const report=await verify(['--url=https://app.invalid'],env);
+  expect(report.markdown).toContain('vision.invalid');
   expect(report.ok).toBe(scenario==='valid');
   expect(report.markdown).not.toMatch(/sensitive|base64|app[.]invalid/);
   if(scenario==='empty')expect(http).toHaveBeenCalledTimes(3);

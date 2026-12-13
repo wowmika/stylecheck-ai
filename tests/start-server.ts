@@ -10,6 +10,7 @@ export default async function startServer(){
     stdio:'inherit',
     env:{...process.env, MOCK_AI_RESPONSES:'true', DEV_BYPASS_LIMITS:'true',
       NEXT_PUBLIC_SUPABASE_URL:'',NEXT_PUBLIC_SUPABASE_ANON_KEY:'',OPENAI_API_KEY:'',
+      OPENAI_BASE_URL:'https://user:password@vision.invalid/private?token=hidden',
       SUPABASE_SERVICE_ROLE_KEY:'',NEXT_TELEMETRY_DISABLED:'1'}
   });
   const stop = async () => {

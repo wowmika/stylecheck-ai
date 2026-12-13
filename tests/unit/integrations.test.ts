@@ -65,13 +65,24 @@ it('routes live photo context through the OpenAI SDK with a controlled HTTP resp
   vi.stubEnv('MOCK_AI_RESPONSES','true');
   const {overallScore,...analysis}=(await analyze(input)).result;
   vi.stubEnv('MOCK_AI_RESPONSES','false').stubEnv('OPENAI_API_KEY','unit-test-only');
+  vi.stubEnv('OPENAI_BASE_URL','');
   let attempts=0;
   const request=vi.fn(async (_url:unknown,options:RequestInit)=>{
     attempts++;
     if(attempts===1) return new Response('{}',{status:503,headers:{'retry-after-ms':'1'}});
     const body=JSON.parse(String(options.body));
-    expect(body.store).toBe(false);
-    expect(body.response_format.json_schema.strict).toBe(true);
+    if(attempts===2){
+      expect(String(_url)).toBe('https://api.openai.com/v1/chat/completions');
+      expect(body.store).toBe(false);
+      expect(body.response_format.json_schema.strict).toBe(true);
+    }else{
+      expect(String(_url)).toBe('https://vision.invalid/v1beta/openai/chat/completions');
+      expect(body.model).toBe('test-flash');
+      expect(body.store).toBeUndefined();
+      expect(body.response_format).toEqual({type:'json_object'});
+      expect(body.messages[0].content).toContain('verdictTitle');
+      expect(body.messages[1].content[1].image_url.detail).toBeUndefined();
+    }
     const [context,image]=body.messages[1].content;
     expect(JSON.parse(context.text)).toMatchObject({
       occasion:input.occasion,budget:input.budget,metrics:input.photo.cv
@@ -86,10 +97,13 @@ it('routes live photo context through the OpenAI SDK with a controlled HTTP resp
   expect(request).toHaveBeenCalledTimes(2);
   expect(output.analysisMode).toBe('live');
   expect(output.result.overallScore).toBe(overallScore);
+  vi.stubEnv('OPENAI_BASE_URL','https://vision.invalid/v1beta/openai/').stubEnv('OPENAI_MODEL','test-flash');
+  expect(await analyze(input)).toEqual(output);
 });
 
 it('rejects malformed output instead of returning a fabricated score',async()=>{
   vi.stubEnv('MOCK_AI_RESPONSES','false').stubEnv('OPENAI_API_KEY','unit-test-only');
+  vi.stubEnv('OPENAI_BASE_URL','https://vision.invalid/v1');
   vi.stubGlobal('fetch',async()=>Response.json({
     choices:[{finish_reason:'stop',message:{content:'{}'}}]
   }));

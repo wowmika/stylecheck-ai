@@ -6,6 +6,7 @@ export const dynamic = 'force-dynamic';
 const health = z.object({
   build: z.literal('running'),
   analysisMode: z.enum(['live','mock']),
+  providerHost: z.string().nullable(),
   aiConfigured: z.boolean(),
   supabase: z.enum(['guest','incomplete','ready','unavailable']),
   guestQuota: z.enum(['database','instance','bypass']),
@@ -34,10 +35,13 @@ async function checkDatabase() {
 export async function GET() {
   const mode = analysisMode();
   const supabase = await checkDatabase();
-  const aiConfigured = mode === 'mock' || Boolean(process.env.OPENAI_API_KEY);
+  const endpoint = URL.parse(process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1');
+  const providerHost = endpoint && ['https:', 'http:'].includes(endpoint.protocol)
+    ? endpoint.hostname || null : null;
+  const aiConfigured = mode === 'mock' || Boolean(providerHost && process.env.OPENAI_API_KEY);
   const ready = aiConfigured && (supabase === 'guest' || supabase === 'ready');
   const body = health.parse({
-    build: 'running', analysisMode: mode, aiConfigured, supabase, guestQuota: guestQuota(), ready
+    build: 'running', analysisMode: mode, providerHost, aiConfigured, supabase, guestQuota: guestQuota(), ready
   });
   return NextResponse.json(body, {
     status: ready ? 200 : 503,

@@ -39,7 +39,7 @@ test('health reports the isolated guest test mode without secrets',async({reques
   const response=await request.get('/api/health');
   expect(response.status()).toBe(200);
   expect(await response.json()).toEqual({
-    build:'running',analysisMode:'mock',aiConfigured:true,supabase:'guest',
+    build:'running',providerHost:'vision.invalid',analysisMode:'mock',aiConfigured:true,supabase:'guest',
     guestQuota:'bypass',ready:true
   });
 });
