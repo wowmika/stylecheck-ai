@@ -47,15 +47,30 @@ it.each(['analyze','compare','wardrobe'] as const)('redacts upstream failures fo
     expect(json.error).toContain(word);
     expect(JSON.stringify(json)).not.toContain(shot.image);
   }
-  expect(log).toHaveBeenCalledWith('[StyleCheck]',expect.objectContaining({code:'PROVIDER_LIMIT',upstream:429}));
+  expect(log).toHaveBeenCalledWith(expect.stringContaining('PROVIDER_LIMIT upstream=429'));
   vi.stubGlobal('fetch',async()=>Response.json({choices:[{finish_reason:'length',message:{content:shot.image}}]}));
   expect(await (await call()).json()).toMatchObject({code:'TRUNCATED'});
   vi.stubGlobal('fetch',async()=>Response.json({choices:[{finish_reason:'stop',message:{content:'{}'}}]}));
-  expect(await (await call()).json()).toMatchObject({code:'INVALID_REPORT'});
-  expect(log).toHaveBeenCalledWith('[StyleCheck]',expect.objectContaining({field:kind==='wardrobe'?'indices':'usable'}));
+  const field=kind==='wardrobe'?'indices':'usable';
+  expect(await (await call()).json()).toMatchObject({code:'INVALID_REPORT',validation:{field,rule:'invalid_type'}});
+  expect(log).toHaveBeenCalledWith(expect.stringContaining('field='+field+' rule=invalid_type'));
   vi.stubGlobal('fetch',async()=>Response.json({error:{message:shot.image,
     details:[{reason:'API_KEY_INVALID'}]}},{status:400}));
   expect(await (await call()).json()).toMatchObject({code:'PROVIDER_AUTH'});
   expect(JSON.stringify(log.mock.calls)).not.toContain(shot.image);
   expect(JSON.stringify(log.mock.calls)).not.toContain('fake-unit-key');
+});
+
+it('allows neutral pose directions but blocks personal evaluations in category reasoning',()=>{
+  function accepts(reasoning:string){
+    const categories=result.categories.map((entry,i)=>i===2?{...entry,reasoning}:entry);
+    return analysisResponse.safeParse({analysisMode:'live',comparison:null,result:{...result,categories}}).success;
+  }
+  expect(accepts('Face the camera to show the jacket seams.')).toBe(true);
+  expect(accepts('Shift your weight onto one foot to let the jacket hang straight.')).toBe(true);
+  expect(accepts('The contrasting belt adds visual weight to the outfit.')).toBe(true);
+  expect(accepts('Face the camera. Your face is 7/10.')).toBe(false);
+  expect(accepts('Lose weight to improve this outfit.')).toBe(false);
+  expect(accepts('Your skin tone is too dark.')).toBe(false);
+  expect(accepts('Your body type scores 8/10.')).toBe(false);
 });

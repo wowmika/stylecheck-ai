@@ -4,7 +4,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 import {createHmac} from 'node:crypto';
 import sharp from 'sharp';
 import {server} from '../supabase/server';
-import {analysisRequest,compareRequest,wardrobeRequest,analysisResponse,wardrobeResponse,failure,diagnostics} from './schemas';
+import {analysisRequest,compareRequest,wardrobeRequest,analysisResponse,wardrobeResponse,failure,diagnostics,validationDetail} from './schemas';
 import {analyze,suggest} from './vision';
 
 const attempts=new Map<string,number>();
@@ -39,8 +39,8 @@ async function allowed(req:NextRequest,kind:string){
   attempts.set(key,used+1);
   return true;
 }
-function error(message:string,status:number,code?:keyof typeof diagnostics){
-  return NextResponse.json(failure.parse({error:message,code,analysisMode:analysisMode()}),
+function error(message:string,status:number,code?:keyof typeof diagnostics,validation?:z.infer<typeof validationDetail>){
+  return NextResponse.json(failure.parse({error:message,code,validation,analysisMode:analysisMode()}),
     {status,headers:{'Cache-Control':'no-store'}});
 }
 function diagnostic(code:keyof typeof diagnostics,status:number,err?:unknown){
@@ -48,9 +48,15 @@ function diagnostic(code:keyof typeof diagnostics,status:number,err?:unknown){
   const upstream=err instanceof Error && 'status' in err && typeof err.status==='number'
     ? err.status : undefined;
   const issue=err instanceof z.ZodError?err.issues[0]:undefined;
-  // These schemas have fixed field names and numeric array indices only.
-  console.error('[StyleCheck]',{code,upstream,field:issue?.path.join('.'),rule:issue?.code});
-  return error(diagnostics[code],status,code);
+  const rule=issue?.message==='Only styling feedback is permitted'?'styling_policy':
+    issue?.message==='Over budget'?'over_budget':
+    issue?.message==='Repeated category'?'duplicate_category':issue?.code;
+  const detail=validationDetail.safeParse({field:issue?.path.join('.')||'root',rule});
+  const validation=detail.success?detail.data:undefined;
+  // Next's dev log can collapse object arguments to {}. Emit one sanitized line.
+  console.error('[StyleCheck] '+code+(upstream?' upstream='+upstream:'')+
+    (validation?' field='+validation.field+' rule='+validation.rule:''));
+  return error(diagnostics[code],status,code,validation);
 }
 
 async function validImage(image:string){

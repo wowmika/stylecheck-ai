@@ -16,9 +16,13 @@ const key = z.enum(keys);
 const score = z.number().int().min(0).max(100);
 // Apply the same checks to advice, comparison notes and detected item descriptions.
 const prohibited = /\b(?:attractiv\w*|unattractive|beauty|handsome|ugly|hotness|fac(?:e|ial)|jawline|skin|complexion|weight|bmi|fat|obese|slimmer|body\s*(?:type|shape|size|fat|weight)|physique|base64)\b|data\s*:\s*image|[a-z0-9+/]{100}/i;
-const text = z.string().min(1).max(500).refine(value=>!prohibited.test(
-  value.normalize('NFKC').replace(/\p{Cf}/gu,'').replace(/[-_]/g,' ')
-),'Only styling feedback is permitted');
+// Exempt only unambiguous directions and design vocabulary. Check every
+// remaining word, including any personal judgement in the same sentence.
+const neutralDirection=/\b(?:face the (?:camera|lens|light)|shift (?:your )?weight (?:onto|to) (?:your |the |one )?(?:left |right |back |front )?(?:foot|leg)|visual weight)\b/gi;
+const text = z.string().min(1).max(500).refine(value=>{
+  const normalized=value.normalize('NFKC').replace(/\p{Cf}/gu,'').replace(/[-_]/g,' ');
+  return !prohibited.test(normalized.replace(neutralDirection,' '));
+},'Only styling feedback is permitted');
 const hex = z.string().regex(/^#[0-9a-f]{6}$/i);
 const occasion = z.enum(occasions);
 const budget = z.union([z.literal(500),z.literal(1000),z.literal(2000)]);
@@ -97,10 +101,29 @@ export const diagnostics={
   TRUNCATED:'The report hit the output token limit. Check the model budget.',
   INCOMPLETE:'The provider returned an incomplete response. Check the finish reason.',
   INVALID_JSON:'The service returned an incomplete JSON report. Please retry.',
-  INVALID_REPORT:'The report failed validation. Check the field path in server logs.',
+  INVALID_REPORT:'The report failed validation. Check the field and rule.',
   INVALID_CONTEXT:'The report changed the occasion, budget or wardrobe selection.',
   UNUSABLE:'Try a clearer photograph with the clothes in view.',
   ANALYSIS_FAILED:'Analysis failed. Check server configuration.'
 } as const;
 export const diagnosticCode=z.enum(Object.keys(diagnostics) as (keyof typeof diagnostics)[]);
-export const failure=z.object({error:text,code:diagnosticCode.optional(),analysisMode:modeSchema});
+// Derive safe field names from the contracts. Never echo model-supplied keys or values.
+const fields=new Set(['root','analysis','notes','usable']);
+function collectFields(schema:unknown){
+  if(schema instanceof z.ZodArray)collectFields(schema.element);
+  if(schema instanceof z.ZodObject){
+    for(const [name,child] of Object.entries(schema.shape)){
+      fields.add(name);
+      collectFields(child);
+    }
+  }
+}
+collectFields(analysisResponse);
+collectFields(wardrobeResponse);
+export const validationDetail=z.object({
+  field:z.string().max(150).refine(path=>path.split('.').every(part=>fields.has(part)||/^\d{1,3}$/.test(part))),
+  rule:z.enum(['invalid_type','invalid_value','too_big','too_small','invalid_format','invalid_union',
+    'unrecognized_keys','custom','styling_policy','over_budget','duplicate_category'])
+}).strict();
+export const failure=z.object({error:text,code:diagnosticCode.optional(),analysisMode:modeSchema,
+  validation:validationDetail.optional()});

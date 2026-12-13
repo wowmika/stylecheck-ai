@@ -1,7 +1,7 @@
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import sharp from 'sharp';
 import {z} from 'zod';
-import {analysisResponse,analysisRequest,diagnosticCode,diagnostics} from '../src/lib/ai/schemas.ts';
+import {analysisResponse,analysisRequest,diagnosticCode,diagnostics,validationDetail} from '../src/lib/ai/schemas.ts';
 
 function origin(value){
   const url=new URL(value);
@@ -54,7 +54,10 @@ async function checkPhoto(base){
   if(reply.status!==200){
     const code=diagnosticCode.safeParse(reply.data?.code);
     const reason=code.success?' '+code.data+' - '+diagnostics[code.data]:'';
-    return 'FAIL HTTP '+reply.status+reason;
+    const detail=validationDetail.safeParse(reply.data?.validation);
+    const location=code.data==='INVALID_REPORT' && detail.success
+      ? ' field='+detail.data.field+' rule='+detail.data.rule:'';
+    return 'FAIL HTTP '+reply.status+reason+location;
   }
   const parsed=analysisResponse.safeParse(reply.data);
   if(!parsed.success || parsed.data.analysisMode!=='live' || parsed.data.comparison!==null ||

@@ -16,12 +16,16 @@ it('never submits the sample to a demo target',async()=>{
   expect(report.markdown).toContain('AI mock');
 });
 
-it.each(['valid','empty','invalid','mock','error','limited'])('checks live evidence with controlled transport %s',async scenario=>{
+it.each(['valid','empty','invalid','mock','error','limited','report','unsafe'])('checks live evidence with controlled transport %s',async scenario=>{
   const http=vi.fn(async(url,options)=>{
     if(url.endsWith('/health'))return globalThis.Response.json(health);
     if(url.endsWith('/stylecheck_ready'))return globalThis.Response.json(true);
     if(url.includes('style_analyses'))return scenario==='empty'?globalThis.Response.json([]):
       globalThis.Response.json({code:'42501'},{status:403});
+    if(scenario==='report'||scenario==='unsafe')return globalThis.Response.json({
+      code:'INVALID_REPORT',error:'sensitive',analysisMode:'live',
+      validation:{field:scenario==='report'?'analysis.categories.0.key':'sensitive',rule:'invalid_value'}
+    },{status:502});
     if(scenario==='limited')return globalThis.Response.json({
       code:'PROVIDER_LIMIT',error:'sensitive',analysisMode:'live'
     },{status:503});
@@ -34,6 +38,7 @@ it.each(['valid','empty','invalid','mock','error','limited'])('checks live evide
   vi.stubGlobal('fetch',http);
   const report=await verify(['--url=https://app.invalid'],env);
   expect(report.markdown).toContain('vision.invalid');
+  if(scenario==='report')expect(report.markdown).toContain('field=analysis.categories.0.key rule=invalid_value');
   if(scenario==='limited')expect(report.markdown).toContain('FAIL HTTP 503 PROVIDER_LIMIT');
   expect(report.ok).toBe(scenario==='valid');
   expect(report.markdown).not.toMatch(/sensitive|base64|app[.]invalid/);
