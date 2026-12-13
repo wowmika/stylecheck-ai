@@ -34,15 +34,17 @@ export function clusters(pixels:RGB[]) {
 }
 
 async function opencv(pixels:RGB[]) {
-  const module=await import('@techstark/opencv-js');
-  const cv=await module.default;
+  const {loadOpenCV}=await import('./opencv');
+  const cv=await loadOpenCV();
   if(typeof cv.Mat!=='function') throw Error('OpenCV is unavailable');
   const src=cv.matFromArray(pixels.length,3,cv.CV_32F,pixels.flat());
   const labels=new cv.Mat(), centers=new cv.Mat();
   // COUNT | EPS, 12 iterations and a one-level colour tolerance.
   const criteria=new cv.TermCriteria(3,12,1);
   try {
-    cv.kmeans(src,5,labels,criteria,1,cv.KMEANS_PP_CENTERS,centers);
+    // OpenCV 4.11 exports this flag at runtime but omits its declaration.
+    const KMEANS_PP_CENTERS=2;
+    cv.kmeans(src,5,labels,criteria,1,KMEANS_PP_CENTERS,centers);
     const counts=[0,0,0,0,0];
     for(const label of labels.data32S) counts[label]++;
     return counts.map((count,i)=>({count,c:Array.from(centers.data32F.slice(i*3,i*3+3)) as number[]}))

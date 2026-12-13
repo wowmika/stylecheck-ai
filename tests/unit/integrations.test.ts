@@ -95,3 +95,10 @@ it('rejects malformed output instead of returning a fabricated score',async()=>{
   }));
   await expect(analyze(input)).rejects.toThrow();
 });
+
+it('runs the packaged OpenCV WASM on synthetic RGB samples',async()=>{
+  const pixels=[0,50,100,150,200].map(v=>[v,v,v]);
+  const result=await paletteClusters([...pixels,...pixels],false);
+  expect(result.colourSource).toBe('OpenCV');
+  expect(result.colors.map(rgb=>rgb[0]).sort((a,b)=>a-b)).toEqual([0,50,100,150,200]);
+});
