@@ -1,5 +1,26 @@
 # StyleCheck AI | Build with Codex evidence pack
 
+## Production release
+
+[Live Demo](https://stylecheck-ai-sigma.vercel.app) · [GitHub](https://github.com/wowmika/stylecheck-ai)
+
+- [x] Deployed StyleCheck AI to Vercel.
+- [x] Verified Supabase readiness and anonymous access denial for `style_analyses` (SQLSTATE `42501`).
+- [x] Passed the production smoke test with a live Gemini Vision response validated by Zod.
+
+The project owner recorded the following result from `npm run verify:live -- --url=https://stylecheck-ai-sigma.vercel.app`.
+
+## Live smoke check · 2026-12-13T10:58:30.646Z
+
+| Check | Result |
+| --- | --- |
+| Health | PASS HTTP 200, AI live, provider generativelanguage.googleapis.com, Supabase ready |
+| Supabase | PASS readiness RPC and anonymous SELECT denied (42501) |
+| Private sample | PASS HTTP 200, live, Zod validated |
+| Overall | PASS |
+
+The Supabase check covers RLS readiness and anonymous denial. Testing isolation between two signed-in accounts and private storage requires the [manual release checks](SHIP_CHECKLIST.md).
+
 ## Problem and originality · 10 points
 
 Someone preparing for an interview may have one outfit, a phone and ₹500. A single style rating leaves them guessing what to change. StyleCheck explains six styling and presentation scores, gives a budgeted checklist and compares a retake for the same occasion. Users can see which scores rose, fell or stayed level.
@@ -16,7 +37,7 @@ Browser measurements provide approximate angles and a palette from a clothing re
 | Test | `tests/unit/style.test.ts` and `tests/unit/integrations.test.ts` cover scoring, context, fallback, OpenCV and controlled SDK responses. `tests/e2e/journey.spec.ts` covers a guest retake, invalid input and health on two viewports. See transcript below. |
 | Review | Local review checked opt-in saves, per-user policies in `supabase/migrations/001_stylecheck.sql`, server-side scoring and failure signalling. Storage and database writes are separate. A lost reply can leave an orphan if the cleanup lookup also fails. |
 | Debug | Vitest 5 rejected Node 20 declarations. Switched to Node 24 types. The real WASM test initially reported Canvas with 13 of 14 passing. `84aee99` isolates the CommonJS Promise in `src/lib/cv/opencv.ts`, fixes font imports and locks dependencies. A focused rerun passed, then all 14 unit tests passed. |
-| Ship | `990c8b2` documents deployment in `README.md` and adds `src/app/api/health/route.ts` with `supabase/migrations/003_health.sql`. Use Next.js defaults on Vercel and rebuild with the intended public Supabase settings. |
+| Ship | `990c8b2` documents deployment in `README.md` and adds `src/app/api/health/route.ts` with `supabase/migrations/003_health.sql`. Vercel deployment and the production smoke check passed on 13 December 2026. |
 | Automate | `990c8b2` adds `.github/workflows/ci.yml` for pushes and pull requests, `scripts/verify.mjs` and `tests/start-server.ts` for local verification. |
 
 ### Stage 5 · Review
@@ -38,7 +59,7 @@ The starting point was `645aee7`. Review covered all four SQL migrations includi
 
 The submitted browser trace showed an extra `data-jobaaj-ext` attribute. Extension injection is the likely cause. The clean Chromium camera test reported no browser errors. Recheck the original browser without extensions.
 
-**Release limits.** SQL has not been applied here. The anonymous test requires a successful public RPC followed by SQLSTATE 42501 for a zero-row SELECT. This verifies denial even on an empty table. It cannot establish authenticated cross-account isolation. Confirm the same project is configured on both targets, then run the two-account checks in [SHIP_CHECKLIST.md](SHIP_CHECKLIST.md). The Google model download, CORS, live model behaviour, actual camera permissions and physical Safari/Chrome still need verification. No real photo or API charge was used for this pass.
+**Earlier local review scope.** SQL was reviewed statically during this pass. The production check above subsequently confirmed readiness and anonymous denial. The anonymous test requires a successful public RPC followed by SQLSTATE 42501 for a zero-row SELECT. This verifies denial even on an empty table. It cannot establish authenticated cross-account isolation. Confirm the same project is configured on both targets, then run the two-account checks in [SHIP_CHECKLIST.md](SHIP_CHECKLIST.md). Physical device checks for camera permissions, model downloads and browser compatibility remain separate. No real photo or API charge was used for this pass.
 
 
 ## Codex capability use and fit · 25 points
@@ -81,7 +102,7 @@ The session identifies Codex as GPT-6 family. Exact effort settings and per-stag
 
 Windows, Node 24.13.0, npm 11.6.2. Installation added 413 packages. npm flagged ESLint 9.39.5 as unsupported. This historical warning was resolved in the review pass. The real SDK test uses controlled HTTP responses including a simulated 503 retry. Playwright runs mock AI and guest storage. The phone project emulates a touch viewport in Chromium. Health checks key presence and database readiness without spending OpenAI credits.
 
-### Local live Gemini verification
+### Earlier local Gemini check (guest mode)
 
 The project owner ran `npm run verify:live` in PowerShell and supplied the following output after the credential guard (`c5c05f3`) and validation changes (`2a65e52`). The local suite at that point passed lint, typecheck, production build, 37 unit tests and 8 browser tests.
 
@@ -96,7 +117,7 @@ The project owner ran `npm run verify:live` in PowerShell and supplied the follo
 
 The generated sample passed live image analysis through `/api/analyze`. Guest mode skipped the database access check required by `scripts/verify-live.mjs`. This run did not exercise live comparison, wardrobe suggestions, database isolation or deployment.
 
-### Release evidence still needed
+### Additional evidence to collect
 
 - Vercel URL and deployed commit — [TO FILL AFTER LIVE DEPLOY]
 - Live provider before/after and wardrobe screenshots with consent — [TO FILL AFTER LIVE DEPLOY]

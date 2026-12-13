@@ -1,8 +1,18 @@
 # StyleCheck AI
 
+[Live Demo](https://stylecheck-ai-sigma.vercel.app) · [GitHub](https://github.com/wowmika/stylecheck-ai) · [Verification evidence](docs/CODEX_EVIDENCE_PACK.md)
+
 A Next.js style coach for single-person outfit photographs. Choose an occasion and a budget, review the six scores, try a checklist, and compare the next shot. The model is instructed to discuss styling, pose and photography only. Scores are subjective. They are never a measure of a person.
 
-## Run locally
+## Judge Quick-Start
+
+**Live demo, no signup required.** Open [Try a sample](https://stylecheck-ai-sigma.vercel.app/analyze?sample=1), keep Privacy Mode on, choose an occasion and budget, then select **Analyse my look**. Review the six explanations. Choose **How can I improve my score?** and use **Retake / Upload Improved Photo** to compare a second look. Live scores can rise, fall or stay the same.
+
+**Local mock mode.** Use the commands below from a fresh checkout. The example sets `MOCK_AI_RESPONSES=true` and needs no credentials.
+
+**Local live mode.** In `.env.local`, set `MOCK_AI_RESPONSES=false`, a matching provider key in `OPENAI_API_KEY` and a vision model ID in `OPENAI_MODEL`. For Gemini set `OPENAI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/`. Leave it blank for OpenAI. Restart the server and check the **Live AI** badge. Live checks use provider quota. Supabase is optional for guest analysis.
+
+### Run locally
 
 Use Node 24 and an internet connection for the initial dependency install. Fonts are bundled locally. In PowerShell, from this directory, run
 
@@ -12,9 +22,9 @@ if (!(Test-Path .env.local)) { Copy-Item .env.example .env.local }
 npm run dev
 ```
 
-Open http://localhost:3000 and choose **Try a sample**. The default demo uses a fixed blazer example with an illustrative 86 to 92 progression even if the same photo is submitted twice. It extracts colours locally using Canvas and skips pose detection. No OpenAI key is required. Each submission uses one check. For a private judging run set DEV_BYPASS_LIMITS=true and restart. Keep this flag false on public deployments.
+Open [localhost:3000](http://localhost:3000) and choose **Try a sample**. The default demo uses a fixed blazer example with an illustrative 86 to 92 progression even if the same photo is submitted twice. It extracts colours locally using Canvas and skips pose detection. No OpenAI key is required. Each submission uses one check. For a private judging run set DEV_BYPASS_LIMITS=true and restart. Keep this flag false on public deployments.
 
-## Live mode
+## How live analysis works
 
 Set MOCK_AI_RESPONSES=false and provide OPENAI_API_KEY on the server. OPENAI_MODEL defaults to gpt-4o. The app sends a resized JPEG, measurements, occasion and budget, plus the original analysis and both images for comparisons. The model returns structured fields, checked with Zod. The server calculates the final score and deltas. Category weights are 25% coordination, 20% colour, 15% silhouette, 10% accessories, 15% pose and 15% background/light.
 
@@ -39,7 +49,6 @@ For installed Google Chrome set $env:PW_CHANNEL='chrome' before running the last
 
 GET /api/health reports whether Next is running, the selected mode, AI configuration, quota source and Supabase readiness. A 503 indicates a missing live key, a partial database configuration or a failed database check. It does not spend OpenAI credits or verify model access.
 
-Deploy the folder as a Next.js project on Vercel with the desired environment variables. Confirm the live model, mobile camera, CV assets, privacy controls, authorization and quota reset in a private preview before public release. The included editorial photo is AI-generated.
-
+The included editorial photo is AI-generated.
 
 See [the ship checklist](docs/SHIP_CHECKLIST.md) for deployment, the billable `npm run verify:live` check and two-account privacy tests.

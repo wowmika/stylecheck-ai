@@ -1,5 +1,28 @@
 # StyleCheck AI | Release checklist
 
+## Production release
+
+[Live Demo](https://stylecheck-ai-sigma.vercel.app) · [GitHub](https://github.com/wowmika/stylecheck-ai)
+
+- [x] Deployed StyleCheck AI to Vercel.
+- [x] Verified Supabase readiness and anonymous access denial for `style_analyses` (SQLSTATE `42501`).
+- [x] Passed the production smoke test with a live Gemini Vision response validated by Zod.
+
+The project owner recorded the following result from `npm run verify:live -- --url=https://stylecheck-ai-sigma.vercel.app`.
+
+## Live smoke check · 2026-12-13T10:58:30.646Z
+
+| Check | Result |
+| --- | --- |
+| Health | PASS HTTP 200, AI live, provider generativelanguage.googleapis.com, Supabase ready |
+| Supabase | PASS readiness RPC and anonymous SELECT denied (42501) |
+| Private sample | PASS HTTP 200, live, Zod validated |
+| Overall | PASS |
+
+The Supabase check covers RLS readiness and anonymous denial. Testing isolation between two signed-in accounts and private storage requires the separate manual checks below.
+
+## Reproduce the release
+
 Use PowerShell 7 in the Git repository with Node 24, npm, Git and GitHub CLI. The public launch and billable live request are manual. Keep real images, keys, raw model replies and authentication emails out of the repository and screenshots.
 
 ## 1. Verify the checkout and preserve its history
@@ -26,7 +49,7 @@ Check that the original import, failing regression commit and fixes are present.
 
 ### Public push
 
-Only run after approval to publish. Choose an unused repository name. This checkout uses main. The following creates a public repository and pushes the existing branch and its ancestors. For an existing origin, inspect it with `git remote -v` and use `git push -u origin main` only if it is the intended repository.
+The submission repository already exists. Skip repository creation unless publishing a new fork. Choose an unused repository name. This checkout uses main. The following creates a public repository and pushes the existing branch and its ancestors. For an existing origin, inspect it with `git remote -v` and use `git push -u origin main` only if it is the intended repository.
 
 ```powershell
 gh auth status
@@ -90,7 +113,8 @@ Set each value in the editor and in Vercel's Production environment. Use a separ
 | MOCK_AI_RESPONSES | false |
 | DEV_BYPASS_LIMITS | false |
 | OPENAI_API_KEY | Server-side project key with spending controls |
-| OPENAI_MODEL | gpt-4o or an accessible image model supporting strict structured outputs |
+| OPENAI_MODEL | Vision model ID available to the selected provider |
+| OPENAI_BASE_URL | `https://generativelanguage.googleapis.com/v1beta/openai/` for Gemini, blank for OpenAI |
 | NEXT_PUBLIC_SUPABASE_URL | Project URL |
 | NEXT_PUBLIC_SUPABASE_ANON_KEY | Same project's anon or publishable key |
 | SUPABASE_SERVICE_ROLE_KEY | Same project's server-only service role key for guest quotas |
