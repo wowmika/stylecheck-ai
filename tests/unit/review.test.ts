@@ -4,14 +4,14 @@ import sharp from 'sharp';
 import {sample} from '../../src/lib/ai/demo';
 import {handle} from '../../src/lib/ai/api';
 import {saveLook} from '../../src/lib/supabase/save';
-import {analysisResponse,wardrobeResponse} from '../../src/lib/ai/schemas';
+import {validated,analysisResponse,wardrobeResponse} from '../../src/lib/ai/schemas';
 
 const db=vi.hoisted(()=>vi.fn());
 vi.mock('../../src/lib/supabase/client',()=>({client:db}));
 afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();vi.restoreAllMocks();});
 const ctx={occasion:'Office',budget:500} as const;
 const cv={pose:null,palette:Array(5).fill('#cccccc'),contrast:1,harmony:'Neutral'};
-const result={...sample(ctx,cv,false),overallScore:86};
+const result={...validated.parse(sample(ctx,cv,false)),overallScore:86};
 const photo={cv,image:'data:image/jpeg;base64,private',points:[]};
 
 it('private and mock reports never even open the persistence client',async()=>{
@@ -23,7 +23,7 @@ it.each(['Your face is 8/10','Skin tone score 4','Lose weight','Facial beauty','
   expect(wardrobeResponse.safeParse({analysisMode:'live',indices:[0],advice:value}).success).toBe(false);
 });
 
-it.each(['analyze','compare','wardrobe'])('redacts upstream failures for %s',async kind=>{
+it.each(['analyze','compare','wardrobe'] as const)('redacts upstream failures for %s',async kind=>{
   vi.stubEnv('MOCK_AI_RESPONSES','false').stubEnv('DEV_BYPASS_LIMITS','true').stubEnv('VERCEL','');
   const bytes=await sharp({create:{width:12,height:12,channels:3,background:'red'}}).jpeg().toBuffer();
   const shot={cv,image:'data:image/jpeg;base64,'+bytes.toString('base64')};

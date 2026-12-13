@@ -10,7 +10,7 @@ import {analyze,suggest} from './vision';
 const attempts=new Map<string,number>();
 async function allowed(req:NextRequest,kind:string){
   if(guestQuota()==='bypass') return true;
-  const db=await server();
+  const db=analysisMode()==='mock'?null:await server();
   const user=db?(await db.auth.getUser()).data.user:null;
   if(db && user){
     const {data,error}=await db.rpc('take_check',{wardrobe:kind==='wardrobe'});
@@ -55,7 +55,25 @@ async function validImage(image:string){
 export async function handle(req:NextRequest,kind:'analyze'|'compare'|'wardrobe'){
   if(!req.headers.get('content-type')?.startsWith('application/json')) return error('JSON required.',415);
   if(Number(req.headers.get('content-length'))>3800000) return error('Please use a smaller image.',413);
-  const raw=await req.json().catch(()=>null);
+  const reader=req.body?.getReader();
+  if(!reader) return error('JSON required.',400);
+  let raw:unknown;
+  try{
+    let size=0;
+    let body='';
+    const decoder=new TextDecoder();
+    while(true){
+      const {done,value}=await reader.read();
+      if(done) break;
+      size+=value.byteLength;
+      if(size>3800000){
+        void reader.cancel().catch(()=>{});
+        return error('Please use a smaller image.',413);
+      }
+      body+=decoder.decode(value,{stream:true});
+    }
+    raw=JSON.parse(body+decoder.decode());
+  }catch{return error('Invalid JSON request.',400);}
   const parsed=kind==='wardrobe'?wardrobeRequest.safeParse(raw):
     kind==='compare'?compareRequest.safeParse(raw):analysisRequest.safeParse(raw);
   if(!parsed.success) return error('Check the photo and required fields.',400);
@@ -74,6 +92,10 @@ export async function handle(req:NextRequest,kind:'analyze'|'compare'|'wardrobe'
     if(err instanceof Error && err.message==='unusable') return error('Try a clearer photograph with the clothes in view.',422);
     if(err instanceof z.ZodError || err instanceof SyntaxError)
       return error('The service returned an incomplete report. Please retry.',502);
+    if(err instanceof Error && (err.name==='APIConnectionTimeoutError' ||
+      err.constructor.name==='APIConnectionTimeoutError' ||
+      ('status' in err && (err.status===408 || err.status===504))))
+      return error('Analysis timed out. Please try again.',504);
     if(err instanceof Error && 'status' in err && err.status===429)
       return error('The AI service is busy. Please try again shortly.',503);
     return error('Analysis unavailable. Check your connection or service settings and retry.',503);

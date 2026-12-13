@@ -14,7 +14,11 @@ export const names = {
 export const keys = Object.keys(weights) as (keyof typeof weights)[];
 const key = z.enum(keys);
 const score = z.number().int().min(0).max(100);
-const text = z.string().min(1).max(500);
+// Apply the same checks to advice, comparison notes and detected item descriptions.
+const prohibited = /\b(?:attractiv\w*|unattractive|beauty|handsome|ugly|hotness|fac(?:e|ial)|jawline|skin|complexion|weight|bmi|fat|obese|slimmer|body\s*(?:type|shape|size|fat|weight)|physique|base64)\b|data\s*:\s*image|[a-z0-9+/]{100}/i;
+const text = z.string().min(1).max(500).refine(value=>!prohibited.test(
+  value.normalize('NFKC').replace(/\p{Cf}/gu,'').replace(/[-_]/g,' ')
+),'Only styling feedback is permitted');
 const hex = z.string().regex(/^#[0-9a-f]{6}$/i);
 const occasion = z.enum(occasions);
 const budget = z.union([z.literal(500),z.literal(1000),z.literal(2000)]);

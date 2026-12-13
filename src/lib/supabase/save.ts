@@ -1,8 +1,9 @@
 import {client} from './client';
 import type {Look,Comparison} from '@/components/Studio';
 export async function saveLook(user:string,look:Look,beforeId?:string,notes?:Omit<Comparison,'after'>|null){
+  if(look.privacy!==false || look.mock!==false) return;
   const db=client();
-  if(!db || look.privacy || look.mock) return;
+  if(!db) throw Error('Storage unavailable');
   const id=crypto.randomUUID();
   const path=user+'/'+id+'.jpg';
   const file=await (await fetch(look.photo.image)).blob();
