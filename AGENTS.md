@@ -29,6 +29,7 @@ Use Node 24, strict TypeScript, small components and explicit error states. Read
 | npm run build | Compile the Vercel-targeted production app |
 | npm run test:e2e | Run Playwright after building and installing Chromium |
 | npm run verify:all | Run all checks in sequence, stopping on failure |
+| npm run verify:live | Explicit live check with one potentially billable generated sample. Use only against an approved target |
 
 ## Model and reasoning discipline
 

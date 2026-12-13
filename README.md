@@ -18,11 +18,11 @@ Open http://localhost:3000 and choose **Try a sample**. The default demo uses a 
 
 Set MOCK_AI_RESPONSES=false and provide OPENAI_API_KEY on the server. OPENAI_MODEL defaults to gpt-4o. The app sends a resized JPEG, measurements, occasion and budget, plus the original analysis and both images for comparisons. The model returns structured fields, checked with Zod. The server calculates the final score and deltas. Category weights are 25% coordination, 20% colour, 15% silhouette, 10% accessories, 15% pose and 15% background/light.
 
-MediaPipe fetches runtime assets from jsDelivr and the pose model from Google Storage. If landmarks are unavailable the colour sampler uses an approximate central crop. OpenCV falls back to Canvas K-means. Swatches can include background or other non-clothing pixels. Camera capture depends on the mobile browser.
+MediaPipe fetches runtime assets from the local /pose-wasm directory and the pose model from Google Storage. If landmarks are unavailable the colour sampler uses an approximate central crop. OpenCV falls back to Canvas K-means. Swatches can include background or other non-clothing pixels. Camera capture depends on the mobile browser.
 
 ## Accounts and privacy
 
-Apply supabase/migrations/001_stylecheck.sql, 002_transactional_reports.sql and 003_health.sql in order on a new Supabase project. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY, and allow the local and deployed /auth/confirm URLs for email links. Open the sign-in email in the requesting browser. Guests use tab storage for wardrobe text. Signing in does not migrate guest pieces.
+Apply supabase/migrations/001_stylecheck.sql, 002_transactional_reports.sql, 003_health.sql and 004_private_access.sql in order on a new Supabase project. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY, and allow the local and deployed /auth/confirm URLs for email links. Open the sign-in email in the requesting browser. Guests use tab storage for wardrobe text. Signing in does not migrate guest pieces.
 
 Privacy Mode starts on. Images stay in React state until replaced or reloaded. Analysis requests send the JPEGs to the server, with store disabled for OpenAI. Provider retention rules can still apply. Saving wardrobe text is a separate explicit action. In live mode a signed-in user who switches privacy off can save photos and reports to their account. Storage uses a private looks bucket and user-specific policies. Validate ownership with two test accounts before accepting personal uploads.
 
@@ -40,3 +40,6 @@ For installed Google Chrome set $env:PW_CHANNEL='chrome' before running the last
 GET /api/health reports whether Next is running, the selected mode, AI configuration, quota source and Supabase readiness. A 503 indicates a missing live key, a partial database configuration or a failed database check. It does not spend OpenAI credits or verify model access.
 
 Deploy the folder as a Next.js project on Vercel with the desired environment variables. Confirm the live model, mobile camera, CV assets, privacy controls, authorization and quota reset in a private preview before public release. The included editorial photo is AI-generated.
+
+
+See [the ship checklist](docs/SHIP_CHECKLIST.md) for deployment, the billable `npm run verify:live` check and two-account privacy tests.
