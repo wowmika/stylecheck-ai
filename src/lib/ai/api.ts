@@ -4,7 +4,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 import {createHmac} from 'node:crypto';
 import sharp from 'sharp';
 import {server} from '../supabase/server';
-import {analysisRequest,compareRequest,wardrobeRequest,analysisResponse,wardrobeResponse,failure} from './schemas';
+import {analysisRequest,compareRequest,wardrobeRequest,analysisResponse,wardrobeResponse,failure,diagnostics} from './schemas';
 import {analyze,suggest} from './vision';
 
 const attempts=new Map<string,number>();
@@ -39,10 +39,20 @@ async function allowed(req:NextRequest,kind:string){
   attempts.set(key,used+1);
   return true;
 }
-function error(message:string,status:number){
-  return NextResponse.json(failure.parse({error:message,analysisMode:analysisMode()}),
+function error(message:string,status:number,code?:keyof typeof diagnostics){
+  return NextResponse.json(failure.parse({error:message,code,analysisMode:analysisMode()}),
     {status,headers:{'Cache-Control':'no-store'}});
 }
+function diagnostic(code:keyof typeof diagnostics,status:number,err?:unknown){
+  // Do not serialize exceptions, upstream messages, request bodies, or Zod input.
+  const upstream=err instanceof Error && 'status' in err && typeof err.status==='number'
+    ? err.status : undefined;
+  const issue=err instanceof z.ZodError?err.issues[0]:undefined;
+  // These schemas have fixed field names and numeric array indices only.
+  console.error('[StyleCheck]',{code,upstream,field:issue?.path.join('.'),rule:issue?.code});
+  return error(diagnostics[code],status,code);
+}
+
 async function validImage(image:string){
   try {
     const file=sharp(Buffer.from(image.split(',')[1],'base64'),{limitInputPixels:4000000});
@@ -81,23 +91,33 @@ export async function handle(req:NextRequest,kind:'analyze'|'compare'|'wardrobe'
   if('photo' in input && (!await validImage(input.photo.image) ||
     ('before' in input && !await validImage((input as z.infer<typeof compareRequest>).before.image)))) return error('Choose a readable JPEG image.',400);
   if(analysisMode()==='live' && !process.env.OPENAI_API_KEY)
-    return error('Live analysis needs a server API key. Contact the site owner.',503);
+    return diagnostic('KEY_MISSING',503);
   try {
-    if(!await allowed(req,kind)) return error('Daily limit reached. Try again after midnight UTC.',429);
+    if(!await allowed(req,kind)) return diagnostic('DAILY_LIMIT',429);
+  }catch{
+    return diagnostic('QUOTA_SERVICE',503);
+  }
+  try {
     const response='items' in input
       ? wardrobeResponse.parse(await suggest(input))
       : analysisResponse.parse(await analyze(input));
     return NextResponse.json(response,{headers:{'Cache-Control':'private, no-store','X-StyleCheck-Mode':response.analysisMode}});
   } catch(err) {
-    if(err instanceof Error && err.message==='unusable') return error('Try a clearer photograph with the clothes in view.',422);
-    if(err instanceof z.ZodError || err instanceof SyntaxError)
-      return error('The service returned an incomplete report. Please retry.',502);
-    if(err instanceof Error && (err.name==='APIConnectionTimeoutError' ||
-      err.constructor.name==='APIConnectionTimeoutError' ||
-      ('status' in err && (err.status===408 || err.status===504))))
-      return error('Analysis timed out. Please try again.',504);
-    if(err instanceof Error && 'status' in err && err.status===429)
-      return error('The AI service is busy. Please try again shortly.',503);
-    return error('Analysis unavailable. Check your connection or service settings and retry.',503);
+    if(err instanceof z.ZodError)return diagnostic('INVALID_REPORT',502,err);
+    if(err instanceof SyntaxError)return diagnostic('INVALID_JSON',502);
+    if(err instanceof Error){
+      const status='status' in err?err.status:undefined;
+      if(err.message==='unusable')return diagnostic('UNUSABLE',422);
+      if(err.message==='truncated')return diagnostic('TRUNCATED',502);
+      if(err.message==='incomplete')return diagnostic('INCOMPLETE',502);
+      if(err.message==='context' || err.message==='item')return diagnostic('INVALID_CONTEXT',502);
+      if(err.name==='APIConnectionTimeoutError' || err.constructor.name==='APIConnectionTimeoutError' ||
+         status===408 || status===504)return diagnostic('PROVIDER_TIMEOUT',504,err);
+      if(status===429)return diagnostic('PROVIDER_LIMIT',503,err);
+      if(status===401 || status===403)return diagnostic('PROVIDER_AUTH',503,err);
+      if(typeof status==='number')return diagnostic(status>=500?'PROVIDER_UNAVAILABLE':'PROVIDER_REQUEST',503,err);
+      if(err.constructor.name==='APIConnectionError')return diagnostic('PROVIDER_NETWORK',503);
+    }
+    return diagnostic('ANALYSIS_FAILED',503);
   }
 }

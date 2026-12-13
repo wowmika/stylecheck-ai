@@ -1,7 +1,7 @@
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import sharp from 'sharp';
 import {z} from 'zod';
-import {analysisResponse,analysisRequest} from '../src/lib/ai/schemas.ts';
+import {analysisResponse,analysisRequest,diagnosticCode,diagnostics} from '../src/lib/ai/schemas.ts';
 
 function origin(value){
   const url=new URL(value);
@@ -19,7 +19,7 @@ const health=z.object({
 });
 async function request(url,options={},timeout=10000){
   const response=await fetch(url,{...options,redirect:'error',signal:AbortSignal.timeout(timeout)});
-  return {status:response.status,data:await response.json()};
+  return {status:response.status,data:await response.json().catch(()=>null)};
 }
 async function checkAccess(env){
   const base=origin(env.NEXT_PUBLIC_SUPABASE_URL);
@@ -50,7 +50,11 @@ async function checkPhoto(base){
   const reply=await request(base+'/api/analyze',{
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
   },90000);
-  if(reply.status!==200)return 'FAIL HTTP '+reply.status;
+  if(reply.status!==200){
+    const code=diagnosticCode.safeParse(reply.data?.code);
+    const reason=code.success?' '+code.data+' - '+diagnostics[code.data]:'';
+    return 'FAIL HTTP '+reply.status+reason;
+  }
   const parsed=analysisResponse.safeParse(reply.data);
   if(!parsed.success || parsed.data.analysisMode!=='live' || parsed.data.comparison!==null ||
     parsed.data.result.occasionFit.occasion!==payload.occasion ||

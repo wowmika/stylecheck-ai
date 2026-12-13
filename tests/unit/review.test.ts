@@ -47,5 +47,12 @@ it.each(['analyze','compare','wardrobe'] as const)('redacts upstream failures fo
     expect(json.error).toContain(word);
     expect(JSON.stringify(json)).not.toContain(shot.image);
   }
+  expect(log).toHaveBeenCalledWith('[StyleCheck]',expect.objectContaining({code:'PROVIDER_LIMIT',upstream:429}));
+  vi.stubGlobal('fetch',async()=>Response.json({choices:[{finish_reason:'length',message:{content:shot.image}}]}));
+  expect(await (await call()).json()).toMatchObject({code:'TRUNCATED'});
+  vi.stubGlobal('fetch',async()=>Response.json({choices:[{finish_reason:'stop',message:{content:'{}'}}]}));
+  expect(await (await call()).json()).toMatchObject({code:'INVALID_REPORT'});
+  expect(log).toHaveBeenCalledWith('[StyleCheck]',expect.objectContaining({field:kind==='wardrobe'?'indices':'usable'}));
   expect(JSON.stringify(log.mock.calls)).not.toContain(shot.image);
+  expect(JSON.stringify(log.mock.calls)).not.toContain('fake-unit-key');
 });

@@ -116,3 +116,29 @@ it('runs the packaged OpenCV WASM on synthetic RGB samples',async()=>{
   expect(result.colourSource).toBe('OpenCV');
   expect(result.colors.map(rgb=>rgb[0]).sort((a,b)=>a-b)).toEqual([0,50,100,150,200]);
 });
+
+it('parses a fenced Gemini report with braces inside a string and enforces its schema',async()=>{
+  vi.stubEnv('MOCK_AI_RESPONSES','true');
+  const {overallScore,...analysis}=(await analyze(input)).result;
+  vi.stubEnv('MOCK_AI_RESPONSES','false').stubEnv('OPENAI_API_KEY','test-only')
+    .stubEnv('OPENAI_BASE_URL','https://generativelanguage.googleapis.com/v1beta/openai/')
+    .stubEnv('OPENAI_MODEL','gemini-3.8-flash');
+  const report={usable:true,analysis,notes:{changes:'A } detail {',remainingTip:'Keep the frame'}};
+  let content='Report\n```json\n'+JSON.stringify(report)+'\n```';
+  const transport=vi.fn(async (_url:unknown,options:RequestInit)=> {
+    const body=JSON.parse(String(options.body));
+    return Response.json({choices:[{finish_reason:'stop',message:{content}}],model:body.model});
+  });
+  vi.stubGlobal('fetch',transport);
+  expect((await analyze(input)).result.overallScore).toBe(overallScore);
+  const body=JSON.parse(String(transport.mock.calls[0][1].body));
+  expect(body.max_tokens).toBeGreaterThanOrEqual(4096);
+  expect(body.messages[0].content).toContain('outfitCoordination');
+  expect(body.messages[0].content).toContain('remainingTip');
+  expect(body.messages[1].content[1].image_url).toEqual({url:input.photo.image});
+  expect(body.store).toBeUndefined();
+  content='```json\n{}\n```';
+  await expect(analyze(input)).rejects.toMatchObject({name:'ZodError'});
+  content=JSON.stringify(report)+JSON.stringify(report);
+  await expect(analyze(input)).rejects.toThrow();
+});

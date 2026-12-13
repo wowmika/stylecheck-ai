@@ -82,4 +82,24 @@ export const analysisResponse=z.object({
   }).nullable()
 }).strict();
 export const wardrobeResponse=pairing.extend({analysisMode:modeSchema});
-export const failure=z.object({error:text,analysisMode:modeSchema});
+// Only these static messages can be copied into the public smoke report.
+export const diagnostics={
+  KEY_MISSING:'Live analysis needs a server API key.',
+  QUOTA_SERVICE:'Check Supabase quota permissions and configuration.',
+  DAILY_LIMIT:'Daily limit reached. Try again after midnight UTC.',
+  PROVIDER_LIMIT:'The AI service is busy. Check provider quota and rate limits.',
+  PROVIDER_AUTH:'Check the provider key and model access.',
+  PROVIDER_REQUEST:'Check the model ID, image support and JSON mode.',
+  PROVIDER_TIMEOUT:'Analysis timed out. Please try again.',
+  PROVIDER_NETWORK:'Check the provider URL and network connection.',
+  PROVIDER_UNAVAILABLE:'The provider is unavailable. Retry shortly.',
+  TRUNCATED:'The report hit the output token limit. Check the model budget.',
+  INCOMPLETE:'The provider returned an incomplete response. Check the finish reason.',
+  INVALID_JSON:'The service returned an incomplete JSON report. Please retry.',
+  INVALID_REPORT:'The report failed validation. Check the field path in server logs.',
+  INVALID_CONTEXT:'The report changed the occasion, budget or wardrobe selection.',
+  UNUSABLE:'Try a clearer photograph with the clothes in view.',
+  ANALYSIS_FAILED:'Analysis failed. Check server configuration.'
+} as const;
+export const diagnosticCode=z.enum(Object.keys(diagnostics) as (keyof typeof diagnostics)[]);
+export const failure=z.object({error:text,code:diagnosticCode.optional(),analysisMode:modeSchema});
