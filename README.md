@@ -4,11 +4,11 @@ A Next.js style coach for single-person outfit photographs. Choose an occasion a
 
 ## Run locally
 
-Use Node 22 or 24 and an internet connection for the initial dependency install and Google Fonts. In PowerShell, from this directory, run
+Use Node 24 and an internet connection for the initial dependency install. Fonts are bundled locally. In PowerShell, from this directory, run
 
 ```powershell
-npm install
-Copy-Item .env.example .env.local
+npm ci
+if (!(Test-Path .env.local)) { Copy-Item .env.example .env.local }
 npm run dev
 ```
 
@@ -22,7 +22,7 @@ MediaPipe fetches runtime assets from jsDelivr and the pose model from Google St
 
 ## Accounts and privacy
 
-Run supabase/migrations/001_stylecheck.sql once on a new Supabase project. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY, and allow the local and deployed /auth/confirm URLs for email links. Open the sign-in email in the requesting browser. Guests use tab storage for wardrobe text. Signing in does not migrate guest pieces.
+Apply supabase/migrations/001_stylecheck.sql, 002_transactional_reports.sql and 003_health.sql in order on a new Supabase project. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY, and allow the local and deployed /auth/confirm URLs for email links. Open the sign-in email in the requesting browser. Guests use tab storage for wardrobe text. Signing in does not migrate guest pieces.
 
 Privacy Mode starts on. Images stay in React state until replaced or reloaded. Analysis requests send the JPEGs to the server, with store disabled for OpenAI. Provider retention rules can still apply. Saving wardrobe text is a separate explicit action. In live mode a signed-in user who switches privacy off can save photos and reports to their account. Storage uses a private looks bucket and user-specific policies. Validate ownership with two test accounts before accepting personal uploads.
 
@@ -31,14 +31,12 @@ For live Vercel deployments configure Supabase plus a random QUOTA_SECRET and se
 ## Verification
 
 ```powershell
-npm run lint
-npm run typecheck
-npm test
-npm run build
 npx playwright install chromium
-npm run test:e2e
+npm run verify:all
 ```
 
-For installed Google Chrome set $env:PW_CHANNEL='chrome' before running the last command. Playwright launches a local production server on port 3271 in mock mode. Use a clean environment with no Supabase credentials for guest tests. To serve the production build independently run npm start.
+For installed Google Chrome set $env:PW_CHANNEL='chrome' before running the last command. Playwright launches a local production server on port 3271 in mock mode. The verification script clears integration credentials for child processes and builds a guest-only test bundle. Rebuild with your deployment variables before serving live traffic. To serve the production build independently run npm start.
+
+GET /api/health reports whether Next is running, the selected mode, AI configuration, quota source and Supabase readiness. A 503 indicates a missing live key, a partial database configuration or a failed database check. It does not spend OpenAI credits or verify model access.
 
 Deploy the folder as a Next.js project on Vercel with the desired environment variables. Confirm the live model, mobile camera, CV assets, privacy controls, authorization and quota reset in a private preview before public release. The included editorial photo is AI-generated.

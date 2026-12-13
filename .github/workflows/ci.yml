@@ -1,21 +1,25 @@
-name: StyleCheck verification
+name: StyleCheck CI
 on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  check:
+  verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       MOCK_AI_RESPONSES: 'true'
+      DEV_BYPASS_LIMITS: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm install
+          cache: npm
+      - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
+      - run: npm run test:unit
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e

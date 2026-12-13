@@ -31,3 +31,12 @@ test('invalid photo request is rejected',async({request})=>{
   const response=await request.post('/api/analyze',{data:{photo:'broken'}});
   expect(response.status()).toBe(400);
 });
+
+test('health reports the isolated guest test mode without secrets',async({request})=>{
+  const response=await request.get('/api/health');
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toEqual({
+    build:'running',analysisMode:'mock',aiConfigured:true,supabase:'guest',
+    guestQuota:'bypass',ready:true
+  });
+});
