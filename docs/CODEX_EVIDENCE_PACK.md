@@ -55,7 +55,7 @@ This lets a team use an available provider allowance without buying OpenAI credi
 
 Set `MOCK_AI_RESPONSES=false`, `OPENAI_BASE_URL`, the matching provider's `OPENAI_API_KEY` and `OPENAI_MODEL` together on the server. Use a trusted endpoint only. For example, the Gemini-compatible base is `https://generativelanguage.googleapis.com/v1beta/openai/`. Restart or redeploy. Check `/api/health` for the expected `providerHost` before running `npm run verify:live`. For hosted tests, pass the StyleCheck origin to `--url`. The verifier never needs to contact the model provider directly. Full smoke success still requires the separate Supabase access check.
 
-Controlled verification covered the default and custom SDK requests, invalid JSON contracts and hostname redaction using a synthetic URL with credentials, a path and a query. No live Gemini or GitHub Models result is claimed.
+Controlled verification covered the default and custom SDK requests, invalid JSON contracts and hostname redaction using a synthetic URL with credentials, a path and a query. Those initial checks used controlled responses. The later Gemini run is recorded below.
 
 At `6beb6cb`, `npm run verify:all` exited 0. Lint, typecheck and Next.js production build passed. Vitest passed 31/31 in 3.77s. Playwright passed 8/8 in 24.8s across desktop and phone emulation in mock mode.
 
@@ -81,10 +81,25 @@ The session identifies Codex as GPT-6 family. Exact effort settings and per-stag
 
 Windows, Node 24.13.0, npm 11.6.2. Installation added 413 packages. npm flagged ESLint 9.39.5 as unsupported. This historical warning was resolved in the review pass. The real SDK test uses controlled HTTP responses including a simulated 503 retry. Playwright runs mock AI and guest storage. The phone project emulates a touch viewport in Chromium. Health checks key presence and database readiness without spending OpenAI credits.
 
+### Local live Gemini verification
+
+The project owner ran `npm run verify:live` in PowerShell and supplied the following output after the credential guard (`c5c05f3`) and validation changes (`2a65e52`). The local suite at that point passed lint, typecheck, production build, 37 unit tests and 8 browser tests.
+
+#### Live smoke check · 2026-12-13T08:48:37.342Z
+
+| Check | Result |
+| --- | --- |
+| Health | PASS HTTP 200, AI live, provider generativelanguage.googleapis.com, Supabase guest |
+| Supabase | SKIP |
+| Private sample | PASS HTTP 200, live, Zod validated |
+| Overall | INCOMPLETE |
+
+The generated sample passed live image analysis through `/api/analyze`. Guest mode skipped the database access check required by `scripts/verify-live.mjs`. This run did not exercise live comparison, wardrobe suggestions, database isolation or deployment.
+
 ### Release evidence still needed
 
 - Vercel URL and deployed commit — [TO FILL AFTER LIVE DEPLOY]
-- Live OpenAI before/after and wardrobe screenshots with consent — [TO FILL AFTER LIVE DEPLOY]
+- Live provider before/after and wardrobe screenshots with consent — [TO FILL AFTER LIVE DEPLOY]
 - MediaPipe landmarks, overlay and palette on a real phone — [TO FILL AFTER LIVE DEPLOY]
 - Two-account RLS, private bucket, privacy-on no-save and durable quota checks — [TO FILL AFTER LIVE DEPLOY]
 - GitHub Actions run and PR review logs — [TO FILL AFTER LIVE DEPLOY]
